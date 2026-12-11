@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity() {
                 when (i) {
                     0 -> openSettings()
                     1 -> startActivity(Intent(this, HistoryActivity::class.java))
-                    else -> web.loadUrl(loadedUrl)
+                    2 -> web.loadUrl(loadedUrl) else -> demoSlip()
                 }
             }
             .show()
