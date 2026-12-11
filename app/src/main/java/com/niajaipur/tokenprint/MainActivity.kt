@@ -114,7 +114,9 @@ class MainActivity : AppCompatActivity() {
     private fun showMenu() {
         AlertDialog.Builder(this)
             .setTitle("Menu")
-            .setItems(arrayOf("Printer & Page Setting", "Saved Slips (dobara print / PDF)", "Page reload")) { _, i ->
+
+            
+            .setItems(arrayOf("Printer & Page Setting", "Saved Slips (dobara print / PDF)", "Page reload", "Demo slip se Preview test")) { _, i ->
                 when (i) {
                     0 -> openSettings()
                     1 -> startActivity(Intent(this, HistoryActivity::class.java))
@@ -204,6 +206,40 @@ class MainActivity : AppCompatActivity() {
         previewLauncher.launch(Intent(this, PreviewActivity::class.java).putExtra("path", f.path))
     }
 
+
+
+
+
+        private fun injectPrintHook(v: WebView?) {
+        v?.evaluateJavascript(
+            "(function(){if(window.__niaHook)return;window.__niaHook=true;var o=window.print;" +
+            "window.print=function(){var i=document.getElementById('printImg');" +
+            "if(i&&i.src&&window.Android&&Android.printImage){Android.printImage(i.src);}" +
+            "else{o.call(window);}};})()", null)
+    }
+
+    private fun demoSlip() {
+        val b = Bitmap.createBitmap(576, 420, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(Color.WHITE)
+        val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        pt.color = Color.BLACK
+        pt.textAlign = android.graphics.Paint.Align.CENTER
+        pt.isFakeBoldText = true
+        pt.textSize = 36f
+        c.drawText("NIA JAIPUR", 288f, 60f, pt)
+        pt.textSize = 26f
+        c.drawText("DEMO TOKEN SLIP", 288f, 110f, pt)
+        pt.textSize = 110f
+        c.drawText("0004", 288f, 250f, pt)
+        pt.textSize = 24f
+        c.drawText("Preview / Print test", 288f, 320f, pt)
+        openPreview(saveHistory(b))
+    }
+
+
+
+    
     private fun directPrint(bmp: Bitmap, f: File) {
         val finalBmp = PageSetup.apply(this, bmp)
         toast("Print bhej rahe hain...")
