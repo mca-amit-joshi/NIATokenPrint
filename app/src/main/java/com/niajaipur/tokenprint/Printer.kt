@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
@@ -24,11 +25,21 @@ object Printer {
             h.post { cb(false, "Printer set nahi hai") }
             return
         }
+        val copies = p.getInt("copies", 1).coerceIn(1, 5)
+        val th = p.getInt("dark", 140)
+        val feed = p.getInt("feed", 4)
+        val cut = p.getBoolean("cut", true)
+        val write: (OutputStream) -> Unit = { o ->
+            for (i in 1..copies) {
+                EscPos.write(o, bmp, th, feed, cut)
+                if (i < copies) Thread.sleep(500)
+            }
+        }
         Thread {
             try {
-                if (mode == "wifi") viaWifi(p.getString("ip", "") ?: "", bmp)
-                else viaBluetooth(p.getString("btAddr", "") ?: "", bmp)
-                h.post { cb(true, "Print bhej diya gaya \u2705") }
+                if (mode == "wifi") viaWifi(p.getString("ip", "") ?: "", write)
+                else viaBluetooth(p.getString("btAddr", "") ?: "", write)
+                h.post { cb(true, "Print bhej diya gaya") }
             } catch (e: Exception) {
                 val m = e.message ?: e.javaClass.simpleName
                 h.post { cb(false, "Printer se connect/print nahi hua: " + m) }
@@ -36,16 +47,16 @@ object Printer {
         }.start()
     }
 
-    fun viaWifi(ip: String, bmp: Bitmap, port: Int = 9100) {
+    private fun viaWifi(ip: String, write: (OutputStream) -> Unit) {
         Socket().use { s ->
-            s.connect(InetSocketAddress(ip, port), 5000)
-            EscPos.write(s.getOutputStream(), bmp)
-            Thread.sleep(300)
+            s.connect(InetSocketAddress(ip, 9100), 5000)
+            write(s.getOutputStream())
+            Thread.sleep(400)
         }
     }
 
     @SuppressLint("MissingPermission")
-    fun viaBluetooth(address: String, bmp: Bitmap) {
+    private fun viaBluetooth(address: String, write: (OutputStream) -> Unit) {
         val ad = BluetoothAdapter.getDefaultAdapter() ?: throw Exception("Bluetooth nahi hai")
         if (!ad.isEnabled) throw Exception("Bluetooth ON karein")
         val dev = ad.getRemoteDevice(address)
@@ -53,10 +64,47 @@ object Printer {
         val sock = dev.createRfcommSocketToServiceRecord(SPP)
         try {
             sock.connect()
-            EscPos.write(sock.outputStream, bmp)
-            Thread.sleep(800)
+            write(sock.outputStream)
+            Thread.sleep(900)
         } finally {
             try { sock.close() } catch (e: Exception) {}
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun check(ctx: Context, cb: (Boolean, String) -> Unit) {
+        val h = Handler(Looper.getMainLooper())
+        val p = prefs(ctx)
+        val mode = p.getString("mode", "") ?: ""
+        if (mode.isEmpty()) {
+            h.post { cb(false, "Printer set nahi hai (Setting me jaakar chunein)") }
+            return
+        }
+        Thread {
+            var ok = false
+            var msg: String
+            try {
+                if (mode == "wifi") {
+                    val ip = p.getString("ip", "") ?: ""
+                    Socket().use { it.connect(InetSocketAddress(ip, 9100), 1500) }
+                    ok = true
+                    msg = "Printer connected (" + ip + ")"
+                } else {
+                    val ad = BluetoothAdapter.getDefaultAdapter()
+                    val addr = p.getString("btAddr", "") ?: ""
+                    if (ad == null || !ad.isEnabled) {
+                        msg = "Bluetooth band hai"
+                    } else if (ad.bondedDevices.none { it.address == addr }) {
+                        msg = "Bluetooth printer paired nahi hai"
+                    } else {
+                        ok = true
+                        msg = "Bluetooth printer ready (" + (p.getString("btName", "") ?: "") + ")"
+                    }
+                }
+            } catch (e: Exception) {
+                msg = "Printer range me nahi ya band hai"
+            }
+            h.post { cb(ok, msg) }
+        }.start()
     }
 }

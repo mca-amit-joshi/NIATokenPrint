@@ -2,20 +2,35 @@ package com.niajaipur.tokenprint
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -25,7 +40,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var web: WebView
+    private lateinit var splash: View
     private var loadedUrl = ""
+    private var splashHiding = false
+    private val t0 = SystemClock.uptimeMillis()
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val previewLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { r ->
+        val ok = r.resultCode == RESULT_OK
+        val msg = r.data?.getStringExtra("msg") ?: (if (ok) "Print ho gaya" else "Print nahi hua")
+        notifyWeb(ok, msg)
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,28 +65,91 @@ class MainActivity : AppCompatActivity() {
         val gear = Button(this)
         gear.text = "\u2699 Printer"
         gear.textSize = 12f
-        gear.alpha = 0.85f
+        gear.isAllCaps = false
+        gear.setTextColor(Color.WHITE)
+        gear.background = Ui.rounded(this, Color.parseColor("#CC0F4C45"), 20)
+        gear.stateListAnimator = null
         gear.setOnClickListener { openSettings() }
         val lp = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 40),
             Gravity.BOTTOM or Gravity.END)
-        val m = (12 * resources.displayMetrics.density).toInt()
+        val m = Ui.dp(this, 14)
         lp.setMargins(0, 0, m, m)
         root.addView(gear, lp)
+
+        splash = buildSplash()
+        root.addView(splash, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
 
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        web.webViewClient = WebViewClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) { hideSplash() }
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                if (req.isForMainFrame) {
+                    view.loadDataWithBaseURL(null, errorHtml(), "text/html", "utf-8", null)
+                    hideSplash()
+                }
+            }
+        }
         web.addJavascriptInterface(Bridge(), "Android")
+        handler.postDelayed({ hideSplash() }, 7000)
 
         if ((Printer.prefs(this).getString("mode", "") ?: "").isEmpty()) openSettings()
+    }
+
+    private fun buildSplash(): View {
+        val l = LinearLayout(this)
+        l.orientation = LinearLayout.VERTICAL
+        l.gravity = Gravity.CENTER
+        l.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#0C5A4A"), Ui.G1))
+        l.isClickable = true
+        l.addView(Ui.logoView(this, 120))
+        val t = TextView(this)
+        t.text = "NIA Jaipur"
+        t.textSize = 26f
+        t.setTextColor(Color.WHITE)
+        t.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        t.gravity = Gravity.CENTER
+        t.setPadding(0, Ui.dp(this, 18), 0, 0)
+        l.addView(t)
+        val s = TextView(this)
+        s.text = "Online Registration \u2022 Token Print"
+        s.textSize = 14f
+        s.setTextColor(Color.parseColor("#CFE8DC"))
+        s.gravity = Gravity.CENTER
+        s.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 28))
+        l.addView(s)
+        l.addView(ProgressBar(this))
+        return l
+    }
+
+    private fun errorHtml(): String =
+        "<html><body style='font-family:sans-serif;text-align:center;padding:40px;background:#eef3f1'>" +
+        "<h2 style='color:#0f4c45'>Website nahi khul rahi</h2>" +
+        "<p>Internet ya server check karein.</p>" +
+        "<button style='font-size:18px;padding:12px 28px;border:0;border-radius:10px;background:#1b8a55;color:#fff' " +
+        "onclick='Android.reload()'>Dobara koshish karein</button></body></html>"
+
+    private fun hideSplash() {
+        if (splashHiding) return
+        splashHiding = true
+        val wait = maxOf(0L, 1400L - (SystemClock.uptimeMillis() - t0))
+        handler.postDelayed({
+            splash.animate().alpha(0f).setDuration(400).withEndAction { splash.visibility = View.GONE }.start()
+        }, wait)
     }
 
     override fun onResume() {
         super.onResume()
         val u = Printer.prefs(this).getString("url", DEFAULT_URL) ?: DEFAULT_URL
-        if (u != loadedUrl) { loadedUrl = u; web.loadUrl(u) }
+        if (u != loadedUrl) {
+            loadedUrl = u
+            web.loadUrl(u)
+            Logo.fetch(this, u)
+        }
     }
 
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
@@ -71,15 +161,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
-    private fun showResult(ok: Boolean, msg: String) {
-        if (ok) toast(msg) else AlertDialog.Builder(this)
-            .setTitle("Print nahi hua")
-            .setMessage(msg + "\n\nPrinter setting check karein.")
-            .setPositiveButton("Setting") { _, _ -> openSettings() }
-            .setNegativeButton("OK", null)
-            .show()
+    private fun notifyWeb(ok: Boolean, msg: String) {
         web.evaluateJavascript(
             "window.onPrintResult&&window.onPrintResult(" + ok + "," + JSONObject.quote(msg) + ")", null)
+    }
+
+    private fun directPrint(bmp: Bitmap) {
+        val final = PageSetup.apply(this, bmp)
+        toast("Print bhej rahe hain...")
+        Printer.printAsync(this, final) { ok, msg ->
+            if (ok) toast(msg) else AlertDialog.Builder(this)
+                .setTitle("Print nahi hua")
+                .setMessage(msg + "\n\nPrinter setting check karein.")
+                .setPositiveButton("Setting") { _, _ -> openSettings() }
+                .setNegativeButton("OK", null)
+                .show()
+            notifyWeb(ok, msg)
+        }
     }
 
     inner class Bridge {
@@ -87,21 +185,30 @@ class MainActivity : AppCompatActivity() {
         fun isApp(): Boolean = true
 
         @JavascriptInterface
+        fun reload() { runOnUiThread { web.loadUrl(loadedUrl) } }
+
+        @JavascriptInterface
         fun openSettings() { runOnUiThread { this@MainActivity.openSettings() } }
 
         @JavascriptInterface
         fun printImage(dataUrl: String) {
-            runOnUiThread { toast("Print bhej rahe hain...") }
             val bmp = try {
                 val raw = Base64.decode(dataUrl.substringAfter(","), Base64.DEFAULT)
                 BitmapFactory.decodeByteArray(raw, 0, raw.size)
             } catch (e: Exception) { null }
             if (bmp == null) {
-                runOnUiThread { showResult(false, "Image samajh nahi aayi") }
+                runOnUiThread { toast("Slip ki image samajh nahi aayi") }
                 return
             }
             runOnUiThread {
-                Printer.printAsync(this@MainActivity, bmp) { ok, msg -> showResult(ok, msg) }
+                if (Printer.prefs(this@MainActivity).getBoolean("preview", true)) {
+                    val f = File(cacheDir, "slip.png")
+                    FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    previewLauncher.launch(
+                        Intent(this@MainActivity, PreviewActivity::class.java).putExtra("path", f.path))
+                } else {
+                    directPrint(bmp)
+                }
             }
         }
     }
