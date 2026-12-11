@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView?, url: String?) { hideSplash() }
+            override fun onPageFinished(view: WebView?, url: String?) { injectPrintHook(view); hideSplash() }
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                 if (req.isForMainFrame) {
                     view.loadDataWithBaseURL(null, errorHtml(), "text/html", "utf-8", null)
