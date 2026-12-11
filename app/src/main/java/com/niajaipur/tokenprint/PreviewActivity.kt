@@ -94,7 +94,7 @@ class PreviewActivity : AppCompatActivity() {
         tvStatus.text = "\u25CF Printer check ho raha hai..."
         Printer.check(this) { ok, msg ->
             if (ok) setStatus(true, msg)
-            else setStatus(false, msg + ". Preview dekh sakte hain, PDF save kar sakte hain; printer range me aane par Print dabayein.")
+            else setStatus(false, msg + ". Preview dekh sakte hain aur Save PDF kar sakte hain; slip \"Saved Slips\" me bhi rahegi.")
         }
     }
 
@@ -109,6 +109,8 @@ class PreviewActivity : AppCompatActivity() {
                 setResult(RESULT_OK, Intent().putExtra("msg", msg))
                 btnClose.text = "Done - wapas jayein"
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, "Print nahi hua - Save PDF ya System Print use kar sakte hain", Toast.LENGTH_LONG).show()
             }
         }
     }

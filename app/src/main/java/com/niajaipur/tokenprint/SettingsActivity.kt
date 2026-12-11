@@ -11,7 +11,6 @@ import android.graphics.Paint
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
-import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -31,6 +30,7 @@ import androidx.core.content.ContextCompat
 class SettingsActivity : AppCompatActivity() {
     private lateinit var rbWifi: RadioButton
     private lateinit var rbBt: RadioButton
+    private lateinit var rbNone: RadioButton
     private lateinit var etUrl: EditText
     private lateinit var etIp: EditText
     private lateinit var tvBt: TextView
@@ -92,7 +92,8 @@ class SettingsActivity : AppCompatActivity() {
         val rg = RadioGroup(this)
         rbWifi = RadioButton(this); rbWifi.text = "Wi-Fi / LAN"; rbWifi.id = View.generateViewId()
         rbBt = RadioButton(this); rbBt.text = "Bluetooth"; rbBt.id = View.generateViewId()
-        rg.addView(rbWifi); rg.addView(rbBt)
+        rbNone = RadioButton(this); rbNone.text = "Printer nahi - sirf Preview / PDF"; rbNone.id = View.generateViewId()
+        rg.addView(rbWifi); rg.addView(rbBt); rg.addView(rbNone)
         cCon.addView(rg)
 
         wifiBox = LinearLayout(this)
@@ -180,7 +181,11 @@ class SettingsActivity : AppCompatActivity() {
             if (save()) { Toast.makeText(this, "Save ho gaya", Toast.LENGTH_SHORT).show(); finish() }
         }, Ui.params(this, 8))
 
-        if (p.getString("mode", "") == "bt") rbBt.isChecked = true else rbWifi.isChecked = true
+        when (p.getString("mode", "")) {
+            "bt" -> rbBt.isChecked = true
+            "none" -> rbNone.isChecked = true
+            else -> rbWifi.isChecked = true
+        }
         updateBoxes()
         rg.setOnCheckedChangeListener { _, _ -> updateBoxes() }
 
@@ -211,7 +216,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun save(): Boolean {
-        val mode = if (rbBt.isChecked) "bt" else "wifi"
+        val mode = if (rbBt.isChecked) "bt" else if (rbNone.isChecked) "none" else "wifi"
         val ip = etIp.text.toString().trim()
         if (mode == "wifi" && ip.isEmpty()) { toast("Printer IP daalein ya auto-search karein"); return false }
         if (mode == "bt" && btAddr.isEmpty()) { toast("Bluetooth printer chunein"); return false }
@@ -228,6 +233,7 @@ class SettingsActivity : AppCompatActivity() {
             .putInt("feed", spFeed.selectedItemPosition)
             .putBoolean("cut", swCut.isChecked)
             .putBoolean("preview", swPreview.isChecked)
+            .putBoolean("asked", true)
             .apply()
         return true
     }

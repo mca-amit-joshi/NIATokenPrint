@@ -31,6 +31,9 @@ import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -63,13 +66,13 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         val gear = Button(this)
-        gear.text = "\u2699 Printer"
+        gear.text = "\u2699 Menu"
         gear.textSize = 12f
         gear.isAllCaps = false
         gear.setTextColor(Color.WHITE)
         gear.background = Ui.rounded(this, Color.parseColor("#CC0F4C45"), 20)
         gear.stateListAnimator = null
-        gear.setOnClickListener { openSettings() }
+        gear.setOnClickListener { showMenu() }
         val lp = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 40),
             Gravity.BOTTOM or Gravity.END)
@@ -96,7 +99,29 @@ class MainActivity : AppCompatActivity() {
         web.addJavascriptInterface(Bridge(), "Android")
         handler.postDelayed({ hideSplash() }, 7000)
 
-        if ((Printer.prefs(this).getString("mode", "") ?: "").isEmpty()) openSettings()
+        val p = Printer.prefs(this)
+        if (!p.getBoolean("asked", false)) {
+            p.edit().putBoolean("asked", true).apply()
+            AlertDialog.Builder(this)
+                .setTitle("Printer set karein?")
+                .setMessage("Printer aur website ki setting abhi kar sakte hain. Baad me bhi \"Menu\" se ho jayegi.")
+                .setPositiveButton("Setting kholein") { _, _ -> openSettings() }
+                .setNegativeButton("Baad me", null)
+                .show()
+        }
+    }
+
+    private fun showMenu() {
+        AlertDialog.Builder(this)
+            .setTitle("Menu")
+            .setItems(arrayOf("Printer & Page Setting", "Saved Slips (dobara print / PDF)", "Page reload")) { _, i ->
+                when (i) {
+                    0 -> openSettings()
+                    1 -> startActivity(Intent(this, HistoryActivity::class.java))
+                    else -> web.loadUrl(loadedUrl)
+                }
+            }
+            .show()
     }
 
     private fun buildSplash(): View {
@@ -166,14 +191,28 @@ class MainActivity : AppCompatActivity() {
             "window.onPrintResult&&window.onPrintResult(" + ok + "," + JSONObject.quote(msg) + ")", null)
     }
 
-    private fun directPrint(bmp: Bitmap) {
-        val final = PageSetup.apply(this, bmp)
+    private fun saveHistory(bmp: Bitmap): File {
+        val dir = File(filesDir, "history")
+        dir.mkdirs()
+        val f = File(dir, "slip_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".png")
+        FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(30)?.forEach { it.delete() }
+        return f
+    }
+
+    private fun openPreview(f: File) {
+        previewLauncher.launch(Intent(this, PreviewActivity::class.java).putExtra("path", f.path))
+    }
+
+    private fun directPrint(bmp: Bitmap, f: File) {
+        val finalBmp = PageSetup.apply(this, bmp)
         toast("Print bhej rahe hain...")
-        Printer.printAsync(this, final) { ok, msg ->
+        Printer.printAsync(this, finalBmp) { ok, msg ->
             if (ok) toast(msg) else AlertDialog.Builder(this)
                 .setTitle("Print nahi hua")
-                .setMessage(msg + "\n\nPrinter setting check karein.")
-                .setPositiveButton("Setting") { _, _ -> openSettings() }
+                .setMessage(msg)
+                .setPositiveButton("Preview / PDF") { _, _ -> openPreview(f) }
+                .setNeutralButton("Setting") { _, _ -> openSettings() }
                 .setNegativeButton("OK", null)
                 .show()
             notifyWeb(ok, msg)
@@ -201,14 +240,9 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             runOnUiThread {
-                if (Printer.prefs(this@MainActivity).getBoolean("preview", true)) {
-                    val f = File(cacheDir, "slip.png")
-                    FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    previewLauncher.launch(
-                        Intent(this@MainActivity, PreviewActivity::class.java).putExtra("path", f.path))
-                } else {
-                    directPrint(bmp)
-                }
+                val f = saveHistory(bmp)
+                if (Printer.prefs(this@MainActivity).getBoolean("preview", true)) openPreview(f)
+                else directPrint(bmp, f)
             }
         }
     }

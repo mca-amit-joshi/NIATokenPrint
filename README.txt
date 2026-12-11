@@ -1,12 +1,9 @@
-NIA Token Print v1.3
-- Print se pehle Preview (Print / Save PDF / System Print)
-- Printer range me na ho to bhi Preview aur PDF
-- Page setup: paper 80/72/58mm, scale, darkness, copies, feed, auto-cut
-- Splash screen + NIA logo (website ke logo.png se apne aap)
+NIA Token Print v1.4
+Menu (neeche) -> Printer & Page Setting / Saved Slips / Reload
+Printer na mile to Preview + Save PDF + System Print + Saved Slips se baad me print.
+Setting me "Printer nahi - sirf Preview/PDF" mode bhi hai.
 
-NIA logo app me hamesha rakhne ke liye (optional):
-  logo.png ko is naam se rakhein: app/src/main/res/drawable/nia_logo.png  (chhote akshar, bina space)
-  (res/drawable folder GitHub par Add file > Create new file se banayein ya upload karein)
+NIA logo hamesha ke liye: logo.png ko app/src/main/res/drawable/nia_logo.png naam se rakhein.
 
 Website me printThermal():
 async function printThermal() {

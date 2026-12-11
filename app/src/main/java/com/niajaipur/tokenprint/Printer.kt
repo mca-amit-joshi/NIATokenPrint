@@ -21,8 +21,8 @@ object Printer {
         val h = Handler(Looper.getMainLooper())
         val p = prefs(ctx)
         val mode = p.getString("mode", "") ?: ""
-        if (mode.isEmpty()) {
-            h.post { cb(false, "Printer set nahi hai") }
+        if (mode.isEmpty() || mode == "none") {
+            h.post { cb(false, "Printer chuna nahi gaya (abhi sirf Preview/PDF mode hai)") }
             return
         }
         val copies = p.getInt("copies", 1).coerceIn(1, 5)
@@ -76,8 +76,8 @@ object Printer {
         val h = Handler(Looper.getMainLooper())
         val p = prefs(ctx)
         val mode = p.getString("mode", "") ?: ""
-        if (mode.isEmpty()) {
-            h.post { cb(false, "Printer set nahi hai (Setting me jaakar chunein)") }
+        if (mode.isEmpty() || mode == "none") {
+            h.post { cb(false, "Printer chuna nahi gaya (sirf Preview/PDF)") }
             return
         }
         Thread {
