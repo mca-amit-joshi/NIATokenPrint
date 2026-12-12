@@ -189,7 +189,8 @@ class SettingsActivity : AppCompatActivity() {
         updateBoxes()
         rg.setOnCheckedChangeListener { _, _ -> updateBoxes() }
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+        if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
             != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 10)
         }
@@ -259,6 +260,13 @@ class SettingsActivity : AppCompatActivity() {
 
     @SuppressLint("MissingPermission")
     private fun pickBt() {
+        if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+            != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 10)
+            toast("Bluetooth permission Allow karein, phir dobara dabayein")
+            return
+        }
         val ad = BluetoothAdapter.getDefaultAdapter()
         if (ad == null || !ad.isEnabled) { toast("Pehle Bluetooth ON karein"); return }
         val list = try { ad.bondedDevices.toList() } catch (e: Exception) { emptyList() }
