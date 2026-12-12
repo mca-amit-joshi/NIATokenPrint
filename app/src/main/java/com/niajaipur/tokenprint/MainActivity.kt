@@ -211,11 +211,7 @@ class MainActivity : AppCompatActivity() {
 
 
         private fun injectPrintHook(v: WebView?) {
-        v?.evaluateJavascript(
-            "(function(){if(window.__niaHook)return;window.__niaHook=true;var o=window.print;" +
-            "window.print=function(){var i=document.getElementById('printImg');" +
-            "if(i&&i.src&&window.Android&&Android.printImage){Android.printImage(i.src);}" +
-            "else{o.call(window);}};})()", null)
+        v?.evaluateJavascript(SlipJs.HOOK, null)
     }
 
     private fun demoSlip() {
