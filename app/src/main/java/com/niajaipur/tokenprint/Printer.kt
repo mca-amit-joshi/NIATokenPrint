@@ -51,7 +51,7 @@ object Printer {
         Socket().use { s ->
             s.connect(InetSocketAddress(ip, 9100), 5000)
             write(s.getOutputStream())
-            Thread.sleep(400)
+            Thread.sleep(2000)
         }
     }
 
@@ -64,7 +64,7 @@ object Printer {
         try {
             sock.connect()
             write(sock.outputStream)
-            Thread.sleep(900)
+            Thread.sleep(3000)
         } finally {
             try { sock.close() } catch (e: Exception) {}
         }
