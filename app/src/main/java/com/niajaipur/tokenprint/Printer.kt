@@ -60,7 +60,6 @@ object Printer {
         val ad = BluetoothAdapter.getDefaultAdapter() ?: throw Exception("Bluetooth nahi hai")
         if (!ad.isEnabled) throw Exception("Bluetooth ON karein")
         val dev = ad.getRemoteDevice(address)
-        ad.cancelDiscovery()
         val sock = dev.createRfcommSocketToServiceRecord(SPP)
         try {
             sock.connect()
@@ -101,6 +100,8 @@ object Printer {
                         msg = "Bluetooth printer ready (" + (p.getString("btName", "") ?: "") + ")"
                     }
                 }
+            } catch (e: SecurityException) {
+                msg = "Bluetooth permission Allow nahi hai (App info > Permissions > Nearby devices)"
             } catch (e: Exception) {
                 msg = "Printer range me nahi ya band hai"
             }
